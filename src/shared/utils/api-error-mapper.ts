@@ -1,4 +1,5 @@
 import type { AppError } from "@/core/errors/app-error";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 
 /**
  * Generic error message mapping configuration for API errors.
@@ -69,6 +70,12 @@ export function createErrorMapper(config: ErrorMapperConfig = {}): (error: AppEr
   };
 
   return (error: AppError): string => {
+    // SaaS plan errors share status codes with other errors, so they go first
+    const planErrorMessage = getPlanErrorMessage(error);
+    if (planErrorMessage) {
+      return planErrorMessage;
+    }
+
     // Handle 409 Conflict with field-specific messages
     if (error.status === 409 && error.details) {
       for (const detail of error.details) {

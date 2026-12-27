@@ -18,68 +18,24 @@ import type { AppError } from "@/core/errors/app-error";
 import {
   fetchTenantInfo,
   toTenantFriendlyMessage,
-  getTierLabel,
   getSubscriptionStatusLabel,
-  normalizeTier,
 } from "@/features/tenant/tenant-service";
 import {
   fetchSubscriptionStatus,
   type BillingInterval,
+  type SubscriptionStatus,
   type UsageMetric,
 } from "@/features/tenant/subscription-service";
+import {
+  getPlanFeatures,
+  getPlanGradient,
+  getPlanName,
+  normalizePlanCode,
+  type PlanCode,
+  type PlanFeature,
+} from "@/shared/lib/plan-catalog";
 import { PageCard } from "@/shared/ui/page-card";
 import { StatusChip } from "@/shared/ui/status-chip";
-
-type PlanFeature = {
-  label: string;
-  included: boolean;
-};
-
-const PLAN_FEATURES: Record<string, PlanFeature[]> = {
-  free: [
-    { label: "1 local", included: true },
-    { label: "2 recursos/equipos", included: true },
-    { label: "1 usuario", included: true },
-    { label: "50 turnos por mes", included: true },
-    { label: "Branding personalizado", included: false },
-    { label: "Notificaciones por email", included: false },
-    { label: "Soporte prioritario", included: false },
-  ],
-  basic: [
-    { label: "3 locales", included: true },
-    { label: "10 recursos/equipos", included: true },
-    { label: "3 usuarios", included: true },
-    { label: "200 turnos por mes", included: true },
-    { label: "Branding personalizado", included: true },
-    { label: "Notificaciones por email", included: false },
-    { label: "Soporte prioritario", included: false },
-  ],
-  professional: [
-    { label: "10 locales", included: true },
-    { label: "50 recursos/equipos", included: true },
-    { label: "10 usuarios", included: true },
-    { label: "1000 turnos por mes", included: true },
-    { label: "Branding personalizado", included: true },
-    { label: "Notificaciones por email", included: true },
-    { label: "Soporte prioritario", included: false },
-  ],
-  enterprise: [
-    { label: "Locales ilimitados", included: true },
-    { label: "Recursos ilimitados", included: true },
-    { label: "Usuarios ilimitados", included: true },
-    { label: "Turnos ilimitados", included: true },
-    { label: "Branding personalizado", included: true },
-    { label: "Notificaciones por email", included: true },
-    { label: "Soporte prioritario", included: true },
-  ],
-};
-
-const PLAN_COLORS: Record<string, string> = {
-  free: "from-slate-50 to-slate-100 border-slate-200",
-  basic: "from-blue-50 to-indigo-50 border-blue-200",
-  professional: "from-violet-50 to-purple-50 border-violet-200",
-  enterprise: "from-amber-50 to-orange-50 border-amber-200",
-};
 
 const USAGE_METRICS = [
   { key: "clients" as const, label: "Clientes", icon: Users },
@@ -97,19 +53,6 @@ const USAGE_METRICS = [
 const USAGE_LABELS = Object.fromEntries(
   USAGE_METRICS.map((metric) => [metric.key, metric.label]),
 ) as Record<string, string>;
-
-const WARNING_KEY_LABELS: Record<string, string> = {
-  locations_at_limit: "Locales",
-  locations_near_limit: "Locales",
-  users_at_limit: "Usuarios staff",
-  users_near_limit: "Usuarios staff",
-  professionals_at_limit: "Profesionales / recursos",
-  professionals_near_limit: "Profesionales / recursos",
-  whatsAppMessagesSent_at_limit: "Recordatorios WhatsApp",
-  whatsAppMessagesSent_near_limit: "Recordatorios WhatsApp",
-  whatsAppActiveOutboundNumbers_at_limit: "Numeros WhatsApp activos",
-  whatsAppActiveOutboundNumbers_near_limit: "Numeros WhatsApp activos",
-};
 
 const pygFormatter = new Intl.NumberFormat("es-PY", {
   style: "currency",
@@ -132,6 +75,7 @@ function usagePercent(metric: UsageMetric) {
 
 function getUsageTone(metric: UsageMetric, pct: number | null): "success" | "warning" | "danger" {
   if (metric.overLimit) return "danger";
+  if (isFullSingleUnit(metric)) return "success";
   if (pct !== null && pct >= 90) return "danger";
   if (pct !== null && pct >= 75) return "warning";
   return "success";
@@ -164,9 +108,55 @@ function getCurrentPriceLabel(interval: BillingInterval | null | undefined) {
   return "Precio actual";
 }
 
-function formatPrice(value: number, interval: BillingInterval | null | undefined) {
-  if (interval === "NONE" || value === 0) return "Sin costo";
-  return pygFormatter.format(value);
+function formatCurrentPrice(value: number, tier: PlanCode) {
+  if (value > 0) return pygFormatter.format(value);
+  if (tier === "FREE") return "Sin costo";
+  if (tier === "ENTERPRISE") return "A consultar";
+  return "Sin cobro activo";
+}
+
+function formatPlanPrices({ tier, monthlyPricePYG, annualPricePYG }: SubscriptionStatus["plan"]) {
+  const code = normalizePlanCode(tier);
+  if (code === "FREE") return "Sin costo";
+  if (monthlyPricePYG > 0 && annualPricePYG > 0) {
+    return `${pygFormatter.format(monthlyPricePYG)} por mes o ${pygFormatter.format(annualPricePYG)} por año`;
+  }
+  return "Precio a consultar";
+}
+
+function formatLimit(limit: UsageMetric["limit"], singular: string, plural: string) {
+  if (limit.unlimited) return `${plural.charAt(0).toUpperCase()}${plural.slice(1)} sin límite`;
+  return `${limit.value ?? 0} ${limit.value === 1 ? singular : plural}`;
+}
+
+/** Limits come from the API because each tenant can have its own. */
+function getLimitFeatures({ limits }: SubscriptionStatus): PlanFeature[] {
+  const items = [
+    formatLimit(limits.locations, "local", "locales"),
+    formatLimit(limits.professionals, "profesional", "profesionales"),
+    formatLimit(limits.users, "usuario", "usuarios"),
+    formatLimit(limits.bookingsPerMonth, "turno por mes", "turnos por mes"),
+  ];
+  const reminders = limits.whatsAppMessagesPerMonth;
+  if (reminders.unlimited || reminders.value) {
+    items.push(formatLimit(reminders, "recordatorio de WhatsApp por mes", "recordatorios de WhatsApp por mes"));
+  }
+  return items.map((label) => ({ label, included: true }));
+}
+
+/** Only Individual blocks extra users; on the other plans the number is a reference. */
+function isReferenceLimit(key: string, tier: PlanCode) {
+  return key === "users" && normalizePlanCode(tier) !== "INDIVIDUAL";
+}
+
+/** Warning keys look like "professionals_at_limit". */
+function getMetricKey(key: string) {
+  return key.replace(/_(at|near|over)_limit$/, "");
+}
+
+/** A plan that allows a single unit is always full in normal use, so that alone is not a warning. */
+function isFullSingleUnit({ used, limit }: Pick<UsageMetric, "used" | "limit">) {
+  return limit.value === 1 && used === 1;
 }
 
 function formatWarningMessage({
@@ -180,7 +170,8 @@ function formatWarningMessage({
   limit: UsageMetric["limit"];
   severity: string;
 }) {
-  const label = USAGE_LABELS[key] ?? WARNING_KEY_LABELS[key] ?? key;
+  const metricKey = getMetricKey(key);
+  const label = USAGE_LABELS[metricKey] ?? metricKey;
   const usageLabel = limit.unlimited ? `${used} / Ilimitado` : `${used} / ${limit.value ?? 0}`;
   if (severity === "CRITICAL") return `${label} alcanzo el limite (${usageLabel}).`;
   return `${label} esta cerca del limite (${usageLabel}).`;
@@ -191,11 +182,13 @@ function UsageBar({
   metric,
   icon: Icon,
   unavailable = false,
+  isReference = false,
 }: {
   label: string;
   metric: UsageMetric;
   icon: typeof MapPin;
   unavailable?: boolean;
+  isReference?: boolean;
 }) {
   if (unavailable) {
     return (
@@ -217,8 +210,23 @@ function UsageBar({
     );
   }
 
+  if (metric.limit.value === 0 && metric.used === 0) {
+    return (
+      <div className="rounded-lg border border-neutral-dark bg-neutral/70 p-3">
+        <div className="flex items-center justify-between gap-3 text-xs text-primary-light">
+          <span className="flex items-center gap-1.5">
+            <Icon className="size-3.5" />
+            {label}
+          </span>
+          <span>No incluido en tu plan</span>
+        </div>
+      </div>
+    );
+  }
+
   const pct = usagePercent(metric);
-  const tone = getUsageTone(metric, pct);
+  const tone = isReference ? "success" : getUsageTone(metric, pct);
+  const isOverLimit = metric.overLimit && !isReference;
   const progressColor =
     tone === "danger" ? "bg-red-500" : tone === "warning" ? "bg-secondary" : "bg-primary";
   const valueColor =
@@ -245,13 +253,14 @@ function UsageBar({
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-primary-light">
         {metric.remaining !== null && !metric.limit.unlimited ? <span>Disponibles: {metric.remaining}</span> : null}
+        {isReference && !metric.limit.unlimited ? <span>Cantidad de referencia, no bloquea.</span> : null}
         {!metric.reliable ? <StatusChip label="Estimado" tone="neutral" /> : null}
-        {metric.overLimit ? <StatusChip label="Excedido" tone="danger" /> : null}
-        {pct !== null && !metric.overLimit && pct >= 75 ? (
+        {isOverLimit ? <StatusChip label="Excedido" tone="danger" /> : null}
+        {tone !== "success" && pct !== null && !metric.overLimit ? (
           <StatusChip label={pct >= 90 ? "Limite cercano" : "Uso alto"} tone="warning" />
         ) : null}
       </div>
-      {metric.overLimit ? (
+      {isOverLimit ? (
         <p className="mt-2 text-[11px] font-medium text-red-600">
           Este recurso supero el limite efectivo del plan.
         </p>
@@ -268,6 +277,7 @@ function BillingInfoGrid({
   usagePeriodStart,
   usagePeriodEnd,
   currentPricePYG,
+  tier,
 }: {
   status: string;
   billingInterval: BillingInterval | null;
@@ -276,12 +286,13 @@ function BillingInfoGrid({
   usagePeriodStart: string;
   usagePeriodEnd: string;
   currentPricePYG: number;
+  tier: PlanCode;
 }) {
   const effectiveInterval = billingInterval;
   const items = [
     { label: "Facturacion", value: getSubscriptionStatusLabel(status) },
     { label: "Ciclo", value: getBillingIntervalLabel(effectiveInterval) },
-    { label: getCurrentPriceLabel(effectiveInterval), value: formatPrice(currentPricePYG, effectiveInterval) },
+    { label: getCurrentPriceLabel(effectiveInterval), value: formatCurrentPrice(currentPricePYG, tier) },
     { label: "Proximo pago", value: formatDate(nextPaymentAt) },
     { label: "Fin del periodo", value: formatDate(currentPeriodEnd) },
     {
@@ -348,7 +359,11 @@ function UsageSection({ status }: { status: Awaited<ReturnType<typeof fetchSubsc
     metric: status.usage[key],
   })).filter((item) => item.metric);
 
-  const warnings = status.warnings ?? [];
+  const tier = normalizePlanCode(status.plan.tier);
+  const overages = status.overages.filter((overage) => !isReferenceLimit(overage.key, tier));
+  const warnings = (status.warnings ?? []).filter(
+    (warning) => !isReferenceLimit(getMetricKey(warning.key), tier) && !isFullSingleUnit(warning),
+  );
   const hasCriticalWarning = warnings.some((warning) => warning.severity === "CRITICAL");
 
   return (
@@ -361,7 +376,7 @@ function UsageSection({ status }: { status: Awaited<ReturnType<typeof fetchSubsc
               Recursos consumidos contra los limites efectivos que devuelve el backend.
             </p>
           </div>
-          <StatusChip label={getTierLabel(status.plan.tier)} tone="neutral" className="self-start" />
+          <StatusChip label={status.plan.displayName || getPlanName(tier)} tone="neutral" className="self-start" />
         </div>
         <div className="mt-4">
           <BillingInfoGrid
@@ -372,26 +387,29 @@ function UsageSection({ status }: { status: Awaited<ReturnType<typeof fetchSubsc
             usagePeriodStart={status.usagePeriod.start}
             usagePeriodEnd={status.usagePeriod.end}
             currentPricePYG={status.plan.currentPricePYG}
+            tier={tier}
           />
         </div>
       </div>
 
-      {status.overages.length > 0 ? (
+      {overages.length > 0 ? (
         <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <div>
               <p className="font-semibold">Hay limites sobrepasados.</p>
               <ul className="mt-1 list-disc space-y-1 pl-4 text-xs">
-                {status.overages.map((overage) => (
-                  <li key={overage.key}>{overage.message}</li>
+                {overages.map(({ key, used, limit }) => (
+                  <li key={key}>
+                    {USAGE_LABELS[key] ?? key}: {used} / {limit.value ?? 0}
+                  </li>
                 ))}
               </ul>
             </div>
           </div>
         </div>
       ) : null}
-      {status.overages.length === 0 && warnings.length > 0 ? (
+      {overages.length === 0 && warnings.length > 0 ? (
         <div
           className={`mt-4 rounded-lg border px-3 py-2 text-sm ${
             hasCriticalWarning
@@ -415,7 +433,7 @@ function UsageSection({ status }: { status: Awaited<ReturnType<typeof fetchSubsc
 
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {usageItems.map(({ key, label, icon, metric, unavailable }) => (
-          <UsageBar key={key} label={label} metric={metric} icon={icon} unavailable={unavailable} />
+          <UsageBar key={key} label={label} metric={metric} icon={icon} unavailable={unavailable} isReference={isReferenceLimit(key, tier)} />
         ))}
       </div>
     </PageCard>
@@ -467,12 +485,13 @@ export function SubscriptionTab() {
 
   if (!tenantInfo) return null;
 
-  const tier = normalizeTier(tenantInfo.subscriptionTier ?? "free");
+  const subscription = subscriptionStatusQuery.data;
+  const tier = normalizePlanCode(subscription?.plan.tier ?? tenantInfo.subscriptionTier);
   const status = (tenantInfo.subscriptionStatus ?? "active").toLowerCase();
-  const tierLabel = getTierLabel(tier);
+  const tierLabel = subscription?.plan.displayName || getPlanName(tier);
   const statusLabel = getSubscriptionStatusLabel(status);
-  const features = PLAN_FEATURES[tier] ?? PLAN_FEATURES.free;
-  const planGradient = PLAN_COLORS[tier] ?? PLAN_COLORS.free;
+  const features = [...(subscription ? getLimitFeatures(subscription) : []), ...getPlanFeatures(tier)];
+  const planGradient = getPlanGradient(tier);
   const trialDaysLeft = getTrialDaysLeft(tenantInfo.subscriptionTrialEndsAt);
 
   const getStatusTone = (): "success" | "warning" | "neutral" | "danger" => {
@@ -495,6 +514,9 @@ export function SubscriptionTab() {
               </span>
             </div>
             <h2 className="mt-1 text-2xl font-bold text-primary">{tierLabel}</h2>
+            {subscription && (
+              <p className="mt-0.5 text-sm text-primary-light">{formatPlanPrices(subscription.plan)}</p>
+            )}
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-1.5">
@@ -537,12 +559,13 @@ export function SubscriptionTab() {
               </span>
               <span className={f.included ? "text-primary" : "text-primary-light opacity-60"}>
                 {f.label}
+                {f.comingSoon && " (próximamente)"}
               </span>
             </div>
           ))}
         </div>
 
-        {tier !== "enterprise" && (
+        {tier !== "ENTERPRISE" && (
           <div className="mt-4 border-t border-current/10 pt-4">
             <button
               type="button"

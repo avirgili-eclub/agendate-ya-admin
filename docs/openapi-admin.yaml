@@ -190,7 +190,7 @@ paths:
                   name: Barbería Invictus
                   slug: invictus-barberia
                   businessType: SERVICE
-                  subscriptionTier: PREMIUM
+                  subscriptionTier: PRO
                   subscriptionExpiresAt: '2026-12-31T23:59:59Z'
                   timezone: America/Argentina/Buenos_Aires
                   metadata: {}
@@ -656,8 +656,8 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
               example:
                 error:
-                  code: SUBSCRIPTION_LIMIT
-                  message: Maximum professionals limit reached for your plan (PRO allows 3)
+                  code: PROFESSIONAL_LIMIT_REACHED
+                  message: El plan Individual permite hasta 1 profesional. Para agregar más, es necesario un plan superior.
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -1870,6 +1870,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '402':
+          description: El plan Individual permite un solo usuario (`USER_LIMIT_REACHED`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
         '409':
           description: El email ya está registrado en este tenant
           content:
@@ -3288,11 +3294,12 @@ components:
       type: string
       description: |
         Plan de suscripción del tenant:
-        - `PRO` — hasta 3 profesionales, 100 req/min
-        - `PREMIUM` — hasta 6 profesionales, 300 req/min, WhatsApp, pagos, Google Reviews
-        - `ENTERPRISE` — hasta 12 profesionales, 1000 req/min, todo PREMIUM + Google Calendar/Meet
-      enum: [PRO, PREMIUM, ENTERPRISE]
-      example: PREMIUM
+        - `FREE` (Gratis) — 1 profesional, 150 citas por mes, 50 req/min, sin WhatsApp
+        - `INDIVIDUAL` (Individual) — 1 profesional y 1 usuario, 100 recordatorios de WhatsApp por mes, 200 req/min, asistente de WhatsApp y Google Calendar
+        - `PRO` (Equipo) — hasta 10 profesionales, 250 recordatorios de WhatsApp por mes, 500 req/min, todo INDIVIDUAL + reportes de desempeño, membresías, pagos y Google Reviews
+        - `ENTERPRISE` (Empresa) — según contrato, 1000 req/min, todo PRO
+      enum: [FREE, INDIVIDUAL, PRO, ENTERPRISE]
+      example: PRO
 
     UserRole:
       type: string

@@ -15,7 +15,8 @@ import {
   BORDER_RADIUS_OPTIONS,
   type TenantBranding,
 } from "@/features/tenant/tenant-branding-service";
-import { fetchTenantInfo, getTierLabel, normalizeTier } from "@/features/tenant/tenant-service";
+import { fetchTenantInfo } from "@/features/tenant/tenant-service";
+import { getPlanName, normalizePlanCode, planIncludesBranding } from "@/shared/lib/plan-catalog";
 import { Button } from "@/shared/ui/button";
 import { PageCard } from "@/shared/ui/page-card";
 import { ColorInput } from "@/shared/ui/color-input";
@@ -24,7 +25,6 @@ import { useFeedback } from "@/shared/notifications/use-feedback";
 import { TransientFeedback } from "@/shared/ui/transient-feedback";
 import { cn } from "@/shared/lib/cn";
 
-const BRANDING_TIERS = ["professional", "enterprise"];
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
 type Draft = Omit<TenantBranding, "faviconUrl">;
@@ -52,7 +52,7 @@ function BrandingPlanGate({
           <h2 className="text-lg font-bold text-primary">Branding Personalizado</h2>
           <p className="text-sm text-primary-light">
             Esta función está disponible desde el plan{" "}
-            <strong className="text-primary">Profesional</strong>.
+            <strong className="text-primary">{getPlanName("INDIVIDUAL")}</strong>.
           </p>
         </div>
 
@@ -101,8 +101,8 @@ export function BrandingTab({ onDraftChange, onUpgradeClick }: BrandingTabProps)
     queryFn: fetchTenantInfo,
   });
 
-  const tier = normalizeTier(tenantInfo?.subscriptionTier ?? "free");
-  const hasBrandingAccess = BRANDING_TIERS.includes(tier);
+  const tier = normalizePlanCode(tenantInfo?.subscriptionTier);
+  const hasBrandingAccess = planIncludesBranding(tier);
 
   const { data: branding, isLoading: isLoadingBranding, error } = useQuery({
     queryKey: ["tenant-branding"],
@@ -215,7 +215,7 @@ export function BrandingTab({ onDraftChange, onUpgradeClick }: BrandingTabProps)
   if (!isLoadingTenant && tenantInfo && !hasBrandingAccess) {
     return (
       <BrandingPlanGate
-        currentTierLabel={getTierLabel(tier)}
+        currentTierLabel={getPlanName(tier)}
         onUpgradeClick={onUpgradeClick}
       />
     );

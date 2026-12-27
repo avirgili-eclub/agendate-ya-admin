@@ -313,7 +313,7 @@ export function handleBookingSpecificErrors(error: AppError): string | null {
   }
 
   if (error.code === "CLIENT_SUBSCRIPTIONS_NOT_ENABLED") {
-    return "Tu plan SaaS no incluye membresías de clientes. Mejorá a PRO.";
+    return "Tu plan SaaS no incluye membresías de clientes. Mejorá a Equipo o Empresa.";
   }
 
   if (error.code === "SUBSCRIPTION_QUOTA_EXHAUSTED") {

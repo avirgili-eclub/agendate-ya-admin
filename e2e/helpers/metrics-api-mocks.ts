@@ -52,7 +52,7 @@ function buildCapabilities(enabled: boolean) {
   return {
     data: {
       tenantId: "tenant-test",
-      tier: enabled ? "PRO" : "BASIC",
+      tier: enabled ? "PRO" : "INDIVIDUAL",
       businessType: "BEAUTY",
       businessSubType: "BARBERSHOP",
       modes: {

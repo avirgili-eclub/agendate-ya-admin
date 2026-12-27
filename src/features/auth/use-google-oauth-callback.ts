@@ -27,6 +27,7 @@ export function useGoogleOAuthCallback() {
     }
 
     const returnUrlRaw = hash.get("returnUrl") ?? search.get("returnUrl");
+    const plan = search.get("plan") ?? undefined;
     const onboardingPendingRaw = hash.get("onboarding_pending") ?? search.get("onboarding_pending");
 
     const nextSearch = new URLSearchParams(search);
@@ -66,7 +67,7 @@ export function useGoogleOAuthCallback() {
       // Store tokens temporarily in sessionStorage — needed for onboarding/complete
       setOnboardingTokens(token, refresh);
       // Navigate to onboarding screen
-      void navigate({ to: "/onboarding" });
+      void navigate({ to: "/onboarding", search: { plan } });
     } else {
       // Full session — store normally in sessionStorage and proceed
       setSessionState({
