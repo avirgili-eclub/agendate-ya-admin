@@ -1,4 +1,5 @@
 import { unwrapData, type DataEnvelope } from "@/core/api/envelope";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 import { httpRequest } from "@/core/api/http-client";
 import type { AppError } from "@/core/errors/app-error";
 import { createErrorMapper } from "@/shared/utils/api-error-mapper";
@@ -224,6 +225,11 @@ const baseWhatsappBusinessErrorMapper = createErrorMapper({
 });
 
 export function toWhatsappBusinessFriendlyMessage(error: AppError): string {
+  const planErrorMessage = getPlanErrorMessage(error);
+  if (planErrorMessage) {
+    return planErrorMessage;
+  }
+
   if (error.status === 402 || error.code === "PAYMENT_REQUIRED" || error.code === "SUBSCRIPTION_LIMIT") {
     return "Tu plan actual no incluye WhatsApp Business. Actualizá tu suscripción para activarlo.";
   }

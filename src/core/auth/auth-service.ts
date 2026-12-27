@@ -205,8 +205,8 @@ export async function register(payload: RegisterRequest) {
 const FALLBACK_SIGNUP_PLANS: SignupPlansData = {
   defaultPlan: "FREE",
   trialDays: 30,
-  enabledPlans: ["FREE", "BASIC", "PRO"],
-  trialEligiblePlans: ["BASIC", "PRO"],
+  enabledPlans: ["FREE", "INDIVIDUAL", "PRO"],
+  trialEligiblePlans: ["INDIVIDUAL", "PRO"],
 };
 
 export async function fetchSignupPlans(): Promise<SignupPlansData> {
@@ -236,12 +236,16 @@ export function isLogoutIntentActive() {
   return isLogoutIntentActiveFromStore();
 }
 
-// Google OAuth
-export function startGoogleLogin(returnUrl: string = "/dashboard") {
+// Google OAuth. The backend returns the callback URL untouched, so the plan survives the redirect in it.
+export function startGoogleLogin(returnUrl: string = "/dashboard", plan?: string) {
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080/api/v1";
   const fullUrl = apiBaseUrl.replace("/api/v1", ""); // Remove /api/v1 suffix if present
   const safeReturnUrl = returnUrl.startsWith("/") ? returnUrl : "/dashboard";
-  const callbackUrl = `/auth/callback?returnUrl=${encodeURIComponent(safeReturnUrl)}`;
+  const callbackParams = new URLSearchParams({ returnUrl: safeReturnUrl });
+  if (plan) {
+    callbackParams.set("plan", plan);
+  }
+  const callbackUrl = `/auth/callback?${callbackParams.toString()}`;
   const googleLoginUrl = `${fullUrl}/api/v1/auth/google/login?returnUrl=${encodeURIComponent(callbackUrl)}`;
   window.location.href = googleLoginUrl;
 }

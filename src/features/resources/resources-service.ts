@@ -1,4 +1,5 @@
 import { unwrapData } from "@/core/api/envelope";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 import { httpRequest } from "@/core/api/http-client";
 import { toAppError, type AppError } from "@/core/errors/app-error";
 import { createErrorMapper, extractFieldErrors } from "@/shared/utils/api-error-mapper";
@@ -248,6 +249,11 @@ export function toResourcesOperationError(error: AppError): string {
   if (error.status === 415) {
     return "Formato de imagen no soportado. Usa JPG, PNG, WebP o AVIF.";
   }
+  const planErrorMessage = getPlanErrorMessage(error);
+  if (planErrorMessage) {
+    return planErrorMessage;
+  }
+
   if (error.status === 402 || error.code === "SUBSCRIPTION_LIMIT") {
     return "Alcanzaste el limite del plan para equipos/profesionales activos.";
   }

@@ -23,7 +23,8 @@ import { GoogleButton } from "./components/google-button";
 import { PlanSelectorCard } from "./components/plan-selector-card";
 import { getRateLimitMessage, isRateLimitError, useRateLimitCooldown } from "./rate-limit";
 import { useGoogleOAuthCallback } from "./use-google-oauth-callback";
-import type { PlanId } from "@/features/auth/types/signup-plans";
+import { getSignupPlansIntro, resolveInitialPlan, type PlanId } from "@/features/auth/types/signup-plans";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 
 type RegisterStep = 1 | 2 | 3;
 
@@ -170,9 +171,7 @@ export function RegisterPage() {
   // Resolve initial plan after plans data loads
   useEffect(() => {
     if (!signupPlans) return;
-    const normalized = planParamRaw?.toUpperCase() as PlanId | undefined;
-    const isValid = normalized && signupPlans.enabledPlans.includes(normalized);
-    setSelectedPlan(isValid ? normalized : signupPlans.defaultPlan);
+    setSelectedPlan(resolveInitialPlan(planParamRaw, signupPlans));
   }, [signupPlans, planParamRaw]);
 
   const passwordRequirementStatus = useMemo(
@@ -335,9 +334,9 @@ export function RegisterPage() {
         details: Array.isArray(appError.details) ? appError.details : [],
       };
 
-      // 400 "plan not enabled" recovery
-      if (normalizedError.status === 400 && /plan/i.test(normalizedError.message ?? "")) {
-        setPlanError("El plan seleccionado ya no está disponible. Elegí otro.");
+      // Let the user choose again when the plan is no longer enabled
+      if (normalizedError.code === "PLAN_NOT_AVAILABLE") {
+        setPlanError(getPlanErrorMessage(normalizedError));
         setSelectedPlan(null);
         refetchPlans();
         setStep(3);
@@ -360,7 +359,7 @@ export function RegisterPage() {
       return;
     }
     startCooldown();
-    startGoogleLogin("/dashboard");
+    startGoogleLogin("/dashboard", selectedPlan ?? planParamRaw);
   }
 
   async function handleChangeEmail() {
@@ -732,7 +731,7 @@ export function RegisterPage() {
                 <h2 className="text-xl font-semibold text-primary">Elegí tu plan</h2>
                 <p className="text-sm text-primary-light/80">
                   {signupPlans
-                    ? `Empezá con un plan. Los planes ${signupPlans.trialEligiblePlans.join(", ")} incluyen ${signupPlans.trialDays} días de prueba.`
+                    ? getSignupPlansIntro(signupPlans)
                     : "Cargando planes..."}
                 </p>
               </header>

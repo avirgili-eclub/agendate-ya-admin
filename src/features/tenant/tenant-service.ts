@@ -1,4 +1,5 @@
 import { unwrapData } from "@/core/api/envelope";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 import { httpRequest } from "@/core/api/http-client";
 import { toAppError, type AppError } from "@/core/errors/app-error";
 
@@ -247,6 +248,11 @@ export async function unpublishTenantSite(): Promise<PublishTenantSiteResult> {
 }
 
 export function toTenantFriendlyMessage(error: AppError): string {
+  const planErrorMessage = getPlanErrorMessage(error);
+  if (planErrorMessage) {
+    return planErrorMessage;
+  }
+
   if (error.code === "FORBIDDEN") {
     return "No tienes permisos para modificar esta informacion. Solo administradores pueden acceder.";
   }
@@ -264,30 +270,10 @@ export function toTenantFriendlyMessage(error: AppError): string {
   }
 
   if (error.code === "TIER_DOES_NOT_SUPPORT_SUBSCRIPTIONS") {
-    return "Tu plan actual no incluye el modulo de membresias. Actualiza a PRO o superior para activarlo.";
+    return "Tu plan actual no incluye el modulo de membresias. Actualiza a Equipo o Empresa para activarlo.";
   }
 
   return error.message ?? "Ocurrio un error inesperado.";
-}
-
-const TIER_ALIASES: Record<string, string> = {
-  pro: "professional",
-  ent: "enterprise",
-};
-
-export function normalizeTier(tier: string): string {
-  const t = tier.toLowerCase();
-  return TIER_ALIASES[t] ?? t;
-}
-
-export function getTierLabel(tier: string): string {
-  const tierLabels: Record<string, string> = {
-    free: "Gratuito",
-    basic: "Básico",
-    professional: "Profesional",
-    enterprise: "Empresarial",
-  };
-  return tierLabels[normalizeTier(tier)] ?? tier;
 }
 
 export function getSubscriptionStatusLabel(status: string): string {

@@ -47,7 +47,7 @@ export function MembershipModuleCard() {
           <p className="mt-1 text-sm text-primary-light">
             {tierAllowsMemberships
               ? "Tu plan permite membresias. Activa el modulo para mostrarlo en el menu y configurar suscripciones."
-              : "Tu plan actual no incluye membresias. Actualiza a PRO o ENTERPRISE para poder activarlo."}
+              : "Tu plan actual no incluye membresias. Actualiza a Equipo o Empresa para poder activarlo."}
           </p>
           {!canManageModule && (
             <p className="mt-1 text-xs text-primary-light">

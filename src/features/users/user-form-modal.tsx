@@ -122,7 +122,7 @@ export function UserFormModal({ isOpen, onClose, onSubmit, error, isLoading }: U
         <form onSubmit={handleSubmit} className="p-6">
           <div className="space-y-4">
             {/* Global Error */}
-            {error && !error.details && (
+            {error && (error.code !== "VALIDATION_ERROR" || !error.details?.length) && (
               <div className="rounded-md bg-red-50 p-3 text-sm text-red-600">
                 {toUsersFriendlyMessage(error)}
               </div>

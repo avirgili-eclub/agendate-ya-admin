@@ -1,3 +1,5 @@
+export const DEFAULT_ERROR_MESSAGE = "Unexpected error";
+
 export type AppErrorCode =
   | "VALIDATION_ERROR"
   | "UNAUTHORIZED"
@@ -12,6 +14,12 @@ export type AppErrorCode =
   | "SUBSCRIPTION_LIMIT"
   | "FEATURE_NOT_AVAILABLE"
   | "PAYMENT_REQUIRED"
+  | "PLAN_NOT_AVAILABLE"
+  | "PROFESSIONAL_LIMIT_REACHED"
+  | "USER_LIMIT_REACHED"
+  | "PLAN_DOWNGRADE_BLOCKED"
+  | "WHATSAPP_NOT_INCLUDED"
+  | "WHATSAPP_QUOTA_EXCEEDED"
   | "SLOTS_REQUIRED_FOR_FIXED_PLAN"
   | "SLOTS_NOT_ALLOWED_FOR_FLEXIBLE_PLAN"
   | "SUBSCRIPTION_SLOT_FULL"
@@ -65,6 +73,24 @@ function normalizeErrorCode(rawCode: string | undefined): AppErrorCode | undefin
   }
   if (normalized.includes("PAYMENT_REQUIRED")) {
     return "PAYMENT_REQUIRED";
+  }
+  if (normalized.includes("PLAN_NOT_AVAILABLE")) {
+    return "PLAN_NOT_AVAILABLE";
+  }
+  if (normalized.includes("PROFESSIONAL_LIMIT_REACHED")) {
+    return "PROFESSIONAL_LIMIT_REACHED";
+  }
+  if (normalized.includes("USER_LIMIT_REACHED")) {
+    return "USER_LIMIT_REACHED";
+  }
+  if (normalized.includes("PLAN_DOWNGRADE_BLOCKED")) {
+    return "PLAN_DOWNGRADE_BLOCKED";
+  }
+  if (normalized.includes("WHATSAPP_NOT_INCLUDED")) {
+    return "WHATSAPP_NOT_INCLUDED";
+  }
+  if (normalized.includes("WHATSAPP_QUOTA_EXCEEDED")) {
+    return "WHATSAPP_QUOTA_EXCEEDED";
   }
   if (normalized.includes("SLOTS_REQUIRED_FOR_FIXED_PLAN")) {
     return "SLOTS_REQUIRED_FOR_FIXED_PLAN";
@@ -236,7 +262,7 @@ export function toAppError(input: {
 
   return {
     code,
-    message: input.message ?? "Unexpected error",
+    message: input.message ?? DEFAULT_ERROR_MESSAGE,
     status: input.status,
     details: normalizeDetails(input.details),
     retryAfterSeconds: input.retryAfterSeconds,

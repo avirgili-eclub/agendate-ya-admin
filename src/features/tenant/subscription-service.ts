@@ -1,7 +1,7 @@
 import { unwrapData } from "@/core/api/envelope";
 import { httpRequest } from "@/core/api/http-client";
+import type { PlanCode } from "@/shared/lib/plan-catalog";
 
-export type SubscriptionTier = "FREE" | "BASIC" | "PRO" | "ENTERPRISE";
 export type BillingInterval = "MONTHLY" | "ANNUAL" | "NONE";
 
 export type SubscriptionFeature =
@@ -49,7 +49,7 @@ export type UsageWarning = {
 export type SubscriptionStatus = {
   tenantId: string;
   plan: {
-    tier: SubscriptionTier;
+    tier: PlanCode;
     displayName: string;
     currency: "PYG" | string;
     billingInterval: BillingInterval;
@@ -80,6 +80,7 @@ export type SubscriptionStatus = {
     professionals: LimitValue;
     bookingsPerMonth: LimitValue;
     locations: LimitValue;
+    /** Monthly quota of booking reminders. Other WhatsApp messages are not capped. */
     whatsAppMessagesPerMonth: LimitValue;
     voiceCallsPerMonth: LimitValue;
     voiceMinutesPerMonth: LimitValue;
@@ -93,6 +94,7 @@ export type SubscriptionStatus = {
     locations: UsageMetric;
     whatsAppActiveOutboundNumbers: UsageMetric;
     bookingsCreated: UsageMetric;
+    /** Counts only the booking reminders that use the quota. */
     whatsAppMessagesSent: UsageMetric;
     voiceCalls: UsageMetric;
     voiceMinutes: UsageMetric;
@@ -102,6 +104,7 @@ export type SubscriptionStatus = {
     canAddProfessional: boolean;
     canAddLocation: boolean;
     canCreateBooking: boolean;
+    /** Stays true when the reminder quota is used up. */
     canSendWhatsApp: boolean;
     canUseVoice: boolean;
     canUseApi: boolean;

@@ -1,4 +1,5 @@
 import { unwrapData } from "@/core/api/envelope";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 import { httpRequest } from "@/core/api/http-client";
 import { toAppError, type AppError } from "@/core/errors/app-error";
 
@@ -136,6 +137,11 @@ export async function deactivateUser(id: string): Promise<void> {
 }
 
 export function toUsersFriendlyMessage(error: AppError): string {
+  const planErrorMessage = getPlanErrorMessage(error);
+  if (planErrorMessage) {
+    return planErrorMessage;
+  }
+
   if (error.status === 409) {
     return "Ya existe un usuario con este email. Por favor, usa otro email.";
   }

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getPlanName } from "@/shared/lib/plan-catalog";
 import { CalendarDays, CreditCard, Lock, TicketCheck, Users } from "lucide-react";
 
 import type { AppError } from "@/core/errors/app-error";
@@ -96,7 +97,7 @@ export function MembershipsPage() {
             <div>
               <h2 className="text-lg font-semibold text-primary">Membresias bloqueadas por plan</h2>
               <p className="mt-1 max-w-3xl text-sm text-primary-light">
-                Tu plan actual no incluye la gestion de membresias. Actualiza a PRO o ENTERPRISE para habilitar este modulo.
+                Tu plan actual no incluye la gestion de membresias. Actualiza a Equipo o Empresa para habilitar este modulo.
               </p>
             </div>
           </div>
@@ -158,7 +159,7 @@ export function MembershipsPage() {
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-primary-light">Tier</p>
-            <p className="mt-1 text-lg font-semibold text-primary">{capabilities?.tier ?? "Sin datos"}</p>
+            <p className="mt-1 text-lg font-semibold text-primary">{capabilities?.tier ? getPlanName(capabilities.tier) : "Sin datos"}</p>
           </div>
         </div>
       </PageCard>

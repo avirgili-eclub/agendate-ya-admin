@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { isValidPhoneNumber } from "libphonenumber-js";
 import { PhoneInput } from "react-international-phone";
@@ -8,9 +8,10 @@ import type { AppError } from "@/core/errors/app-error";
 import { completeOnboarding, fetchSignupPlans } from "@/core/auth/auth-service";
 import { clearOnboardingTokens } from "@/core/auth/session-store";
 import { fetchBusinessSubTypes } from "@/shared/lib/business-subtypes";
-import type { PlanId } from "@/features/auth/types/signup-plans";
+import { getSignupPlansIntro, resolveInitialPlan, type PlanId } from "@/features/auth/types/signup-plans";
 import { PlanSelectorCard } from "@/features/auth/components/plan-selector-card";
 import { Button } from "@/shared/ui/button";
+import { getPlanErrorMessage } from "@/shared/utils/plan-errors";
 import {
   Select,
   SelectContent,
@@ -86,6 +87,9 @@ function toOnboardingFieldErrors(appError: AppError) {
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const planParam = useRouterState({
+    select: (s) => (s.location.search as { plan?: string }).plan,
+  });
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -122,8 +126,8 @@ export function OnboardingPage() {
 
   useEffect(() => {
     if (!signupPlans) return;
-    setSelectedPlan(signupPlans.defaultPlan);
-  }, [signupPlans]);
+    setSelectedPlan(resolveInitialPlan(planParam, signupPlans));
+  }, [signupPlans, planParam]);
 
   function handlePlanChange(plan: PlanId) {
     setSelectedPlan(plan);
@@ -194,8 +198,8 @@ export function OnboardingPage() {
     } catch (e) {
       const appError = e as AppError;
 
-      if (appError.status === 400 && /plan/i.test(appError.message ?? "")) {
-        setPlanError("El plan seleccionado ya no está disponible. Elegí otro.");
+      if (appError.code === "PLAN_NOT_AVAILABLE") {
+        setPlanError(getPlanErrorMessage(appError));
         setSelectedPlan(null);
         refetchPlans();
         return;
@@ -366,7 +370,7 @@ export function OnboardingPage() {
                 <h3 className="text-base font-semibold text-primary">Elegí tu plan</h3>
                 <p className="text-sm text-primary-light/80">
                   {signupPlans
-                    ? `Empezá con un plan. Los planes ${signupPlans.trialEligiblePlans.join(", ")} incluyen ${signupPlans.trialDays} días de prueba.`
+                    ? getSignupPlansIntro(signupPlans)
                     : "Cargando planes..."}
                 </p>
               </header>

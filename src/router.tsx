@@ -154,6 +154,9 @@ const authCallbackRoute = createRoute({
 const onboardingRoute = createRoute({
   getParentRoute: () => publicRoute,
   path: "/onboarding",
+  validateSearch: (search: Record<string, unknown>) => ({
+    plan: typeof search.plan === "string" ? search.plan : undefined,
+  }),
   component: OnboardingPage,
 });
 
